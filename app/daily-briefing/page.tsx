@@ -1,11 +1,8 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  NotebookPen,
-  MoreVertical,
-  Search,
   CalendarDays,
   ChevronDown,
   Home,
@@ -17,11 +14,11 @@ import {
 import * as Popover from "@radix-ui/react-popover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
 import { Calendar } from "@/components/dashboard/calendar";
 import { cn } from "@/lib/utils";
 import { Stepper } from "@/components/ui/stepper";
-import { zones, recentDailyBriefings } from "@/lib/constants";
+import { zones } from "@/lib/constants";
+import { RecentBriefingsPreview } from "@/components/daily-briefing/recent-briefings-preview";
 
 const templates = [
   {
@@ -77,20 +74,18 @@ export default function CreateBriefingPage() {
   const [selectedDate, setSelectedDate] = useState<Date | null>(new Date());
   const [selectedZone, setSelectedZone] = useState("");
   const [selectedTemplate, setSelectedTemplate] = useState("blank");
-  const [searchQuery, setSearchQuery] = useState("");
   const [dateOpen, setDateOpen] = useState(false);
   const [zoneOpen, setZoneOpen] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; date?: string }>({});
 
-  const filteredBriefings = useMemo(() => {
-    if (!searchQuery.trim()) return recentDailyBriefings;
-    const q = searchQuery.toLowerCase();
-    return recentDailyBriefings.filter(
-      (b) =>
-        b.title.toLowerCase().includes(q) ||
-        b.zone.toLowerCase().includes(q)
+  function handleCreate() {
+    const dateStr = selectedDate
+      ? selectedDate.toISOString().split("T")[0]
+      : "";
+    router.push(
+      `/daily-briefing/editor?template=${selectedTemplate}&name=${encodeURIComponent(name)}&date=${dateStr}`
     );
-  }, [searchQuery]);
+  }
 
   return (
     <div className="h-full pr-4 pb-4">
@@ -126,12 +121,19 @@ export default function CreateBriefingPage() {
                         value={name}
                         onChange={(e) => {
                           setName(e.target.value);
-                          if (e.target.value.trim()) setErrors((prev) => ({ ...prev, name: undefined }));
+                          if (e.target.value.trim())
+                            setErrors((prev) => ({ ...prev, name: undefined }));
                         }}
-                        className={cn("max-w-md", errors.name && "border-destructive focus-visible:ring-destructive")}
+                        className={cn(
+                          "max-w-md",
+                          errors.name &&
+                            "border-destructive focus-visible:ring-destructive"
+                        )}
                       />
                       {errors.name && (
-                        <p className="mt-1.5 text-xs text-destructive">{errors.name}</p>
+                        <p className="mt-1.5 text-xs text-destructive">
+                          {errors.name}
+                        </p>
                       )}
                     </div>
 
@@ -142,15 +144,19 @@ export default function CreateBriefingPage() {
                       </label>
                       <Popover.Root open={dateOpen} onOpenChange={setDateOpen}>
                         <Popover.Trigger asChild>
-                          <button className={cn(
-                            "flex items-center gap-2 h-10 px-3 rounded-md border bg-background text-sm max-w-md w-full text-left hover:bg-accent transition-colors",
-                            errors.date ? "border-destructive" : "border-input"
-                          )}>
+                          <button
+                            className={cn(
+                              "flex items-center gap-2 h-10 px-3 rounded-md border bg-background text-sm max-w-md w-full text-left hover:bg-accent transition-colors",
+                              errors.date ? "border-destructive" : "border-input"
+                            )}
+                          >
                             <CalendarDays className="h-4 w-4 text-muted-foreground" />
                             {selectedDate ? (
                               <span>{formatDate(selectedDate)}</span>
                             ) : (
-                              <span className="text-muted-foreground">Select a date</span>
+                              <span className="text-muted-foreground">
+                                Select a date
+                              </span>
                             )}
                           </button>
                         </Popover.Trigger>
@@ -164,7 +170,10 @@ export default function CreateBriefingPage() {
                               selectedDate={selectedDate ?? new Date()}
                               onSelect={(date) => {
                                 setSelectedDate(date);
-                                setErrors((prev) => ({ ...prev, date: undefined }));
+                                setErrors((prev) => ({
+                                  ...prev,
+                                  date: undefined,
+                                }));
                                 setDateOpen(false);
                               }}
                             />
@@ -172,7 +181,9 @@ export default function CreateBriefingPage() {
                         </Popover.Portal>
                       </Popover.Root>
                       {errors.date && (
-                        <p className="mt-1.5 text-xs text-destructive">{errors.date}</p>
+                        <p className="mt-1.5 text-xs text-destructive">
+                          {errors.date}
+                        </p>
                       )}
                     </div>
 
@@ -224,17 +235,15 @@ export default function CreateBriefingPage() {
 
                   {/* Step 1 Buttons */}
                   <div className="flex items-center gap-3 mt-8">
-                    <Button
-                      variant="outline"
-                      onClick={() => router.back()}
-                    >
+                    <Button variant="outline" onClick={() => router.back()}>
                       Cancel
                     </Button>
                     <Button
                       onClick={() => {
                         const newErrors: { name?: string; date?: string } = {};
                         if (!name.trim()) newErrors.name = "Name is required.";
-                        if (!selectedDate) newErrors.date = "Please select a date.";
+                        if (!selectedDate)
+                          newErrors.date = "Please select a date.";
                         if (Object.keys(newErrors).length > 0) {
                           setErrors(newErrors);
                           return;
@@ -284,7 +293,7 @@ export default function CreateBriefingPage() {
                     >
                       Back
                     </Button>
-                    <Button>Create</Button>
+                    <Button onClick={handleCreate}>Create</Button>
                   </div>
                 </div>
               )}
@@ -294,57 +303,7 @@ export default function CreateBriefingPage() {
             <div className="hidden lg:block w-px bg-border self-stretch" />
 
             {/* Right Column — Recent Daily Briefings */}
-            <div className="flex flex-col min-h-0 flex-1">
-              <h2 className="text-lg font-semibold mb-4">
-                Recent Daily Briefings
-              </h2>
-
-              {/* Search */}
-              <div className="relative mb-4">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search"
-                  className="pl-9"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-
-              {/* Briefings List */}
-              <div className="flex-1 overflow-y-auto space-y-3">
-                {filteredBriefings.map((briefing) => (
-                  <Card
-                    key={briefing.id}
-                    className="p-4 hover:bg-accent/50 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue-50 text-primary dark:bg-blue-950/40">
-                        <NotebookPen className="h-4 w-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-medium text-sm mb-1">
-                          {briefing.title}
-                        </h3>
-                        <p className="text-xs text-muted-foreground mb-2">
-                          {briefing.zone}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Pages {briefing.pages}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 shrink-0"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <MoreVertical className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            </div>
+            <RecentBriefingsPreview />
           </div>
         </div>
       </div>

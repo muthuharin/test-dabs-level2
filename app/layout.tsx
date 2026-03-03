@@ -15,14 +15,24 @@ import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
+// Routes that should render full-screen without sidebar or top bar
+const FULLSCREEN_ROUTES = ["/daily-briefing/editor"];
+
 function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { isCollapsed, isMobileOpen, toggle, toggleMobile, closeMobile } = useSidebar();
   const pathname = usePathname();
 
+  // Full-screen mode: no sidebar, no top bar
+  if (FULLSCREEN_ROUTES.some((r) => pathname.startsWith(r))) {
+    return (
+      <div className="h-screen overflow-hidden bg-background">{children}</div>
+    );
+  }
+
   // Get breadcrumb from pathname
   const segments = pathname.split("/").filter(Boolean);
-  const breadcrumbs = segments.length === 0 
-    ? ["Dashboard"] 
+  const breadcrumbs = segments.length === 0
+    ? ["Dashboard"]
     : segments.map((s) => {
         // Convert kebab-case to Title Case
         return s.split("-").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
